@@ -1,5 +1,5 @@
 // Occlusion ambiante écran (SSAO) pour le rendu Studio : assombrit les recoins entre pièces, sous le bloc,
-// dans les raccords. Passe de profondeur sur la scène, puis calcul sur les pixels visibles, puis tone mapping.
+// dans les raccords. Trois étapes : scène et profondeur, occlusion brute à demi-résolution, lissage puis application.
 // Hors Studio, le noyau appelle directement le renderer : ce module n'est pas utilisé.
 import * as THREE from 'three';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
@@ -7,8 +7,10 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
 
-const FS = `
-uniform sampler2D tColor;
+const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+
+// Calcul brut : pour chaque pixel, fraction de voisins situés au-dessus de la surface. Sortie dans le canal rouge.
+const FS_AO = `
 uniform sampler2D tProf;
 uniform mat4 projInv;
 uniform mat4 proj;
@@ -26,7 +28,6 @@ vec3 vuePos(vec2 uv) {
 }
 
 void main() {
-  vec4 col = texture2D(tColor, vUv);
   float d = texture2D(tProf, vUv).x;
   float occ = 0.;
   if (d < 1.) {
@@ -55,32 +56,70 @@ void main() {
     }
     occ = clamp(occ / float(N_ECH) * force, 0., 1.);
   }
-  gl_FragColor = vec4(col.rgb * (1. - occ), col.a);
+  gl_FragColor = vec4(1. - occ, 0., 0., 1.);
 }
 `;
 
-const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
+// Lissage 5 × 5 de l'occlusion brute, puis application à la couleur (le bruit par pixel disparaît).
+const FS_COMPOSE = `
+uniform sampler2D tColor;
+uniform sampler2D tAO;
+uniform vec2 taille;
+varying vec2 vUv;
+void main() {
+  float a = 0.;
+  for (int y = -2; y <= 2; y++)
+    for (int x = -2; x <= 2; x++)
+      a += texture2D(tAO, vUv + vec2(float(x), float(y)) * 1.5 / taille).r;
+  a /= 25.;
+  vec4 c = texture2D(tColor, vUv);
+  gl_FragColor = vec4(c.rgb * a, c.a);
+}
+`;
 
-class PasOcclusion extends Pass {
+class PasAO extends Pass {
   constructor(camera, rayon, force) {
     super();
+    this.needsSwap = false;                               // la couleur reste dans readBuffer pour la composition
     this.camera = camera;
     this.materiau = new THREE.ShaderMaterial({
       uniforms: {
-        tColor: { value: null }, tProf: { value: null },
-        projInv: { value: new THREE.Matrix4() }, proj: { value: new THREE.Matrix4() },
+        tProf: { value: null }, projInv: { value: new THREE.Matrix4() }, proj: { value: new THREE.Matrix4() },
         taille: { value: new THREE.Vector2(1, 1) }, rayon: { value: rayon }, force: { value: force },
       },
-      vertexShader: VS, fragmentShader: FS,
+      vertexShader: VS, fragmentShader: FS_AO,
+    });
+    this.quad = new FullScreenQuad(this.materiau);
+    this.cible = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
+  }
+  setSize(w, h) { this.cible.setSize(w, h); }
+  render(renderer, writeBuffer, readBuffer) {
+    const u = this.materiau.uniforms;
+    u.tProf.value = readBuffer.depthTexture;
+    u.projInv.value.copy(this.camera.projectionMatrixInverse);
+    u.proj.value.copy(this.camera.projectionMatrix);
+    u.taille.value.set(readBuffer.width, readBuffer.height);
+    renderer.setRenderTarget(this.cible);
+    this.quad.render(renderer);
+    renderer.setRenderTarget(null);
+  }
+  dispose() { this.materiau.dispose(); this.quad.dispose(); this.cible.dispose(); }
+}
+
+class PasComposition extends Pass {
+  constructor(pasAO) {
+    super();
+    this.pasAO = pasAO;
+    this.materiau = new THREE.ShaderMaterial({
+      uniforms: { tColor: { value: null }, tAO: { value: null }, taille: { value: new THREE.Vector2(1, 1) } },
+      vertexShader: VS, fragmentShader: FS_COMPOSE,
     });
     this.quad = new FullScreenQuad(this.materiau);
   }
   render(renderer, writeBuffer, readBuffer) {
     const u = this.materiau.uniforms;
     u.tColor.value = readBuffer.texture;
-    u.tProf.value = readBuffer.depthTexture;
-    u.projInv.value.copy(this.camera.projectionMatrixInverse);
-    u.proj.value.copy(this.camera.projectionMatrix);
+    u.tAO.value = this.pasAO.cible.texture;
     u.taille.value.set(readBuffer.width, readBuffer.height);
     renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
     this.quad.render(renderer);
@@ -102,9 +141,11 @@ export class Occlusion {
     this.composeur.setPixelRatio(pr);
     this.composeur.setSize(w, h);
     this.passeScene = new RenderPass(this.scene, this.camera);
-    this.passeAO = new PasOcclusion(this.camera, this.rayon, this.force);
+    this.passeAO = new PasAO(this.camera, this.rayon, this.force);
+    this.passeAO.setSize(Math.round(w * pr / 2), Math.round(h * pr / 2));
+    this.passeComp = new PasComposition(this.passeAO);
     this.passeSortie = new OutputPass();
-    this.composeur.addPass(this.passeScene); this.composeur.addPass(this.passeAO); this.composeur.addPass(this.passeSortie);
+    this.composeur.addPass(this.passeScene); this.composeur.addPass(this.passeAO); this.composeur.addPass(this.passeComp); this.composeur.addPass(this.passeSortie);
   }
   // Rend la scène avec occlusion ambiante. À appeler à la place de renderer.render(scene, camera).
   rendre(scene, camera) {
