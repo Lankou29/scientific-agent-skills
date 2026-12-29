@@ -1,12 +1,8 @@
-// Occlusion ambiante écran (SSAO) pour le rendu Studio : assombrit les recoins entre pièces, sous le bloc,
-// dans les raccords. Trois étapes : scène et profondeur, occlusion brute à demi-résolution, lissage puis application.
-// Hors Studio, le noyau appelle directement le renderer : ce module n'est pas utilisé.
+// Occlusion ambiante écran (SSAO) pour le rendu Studio : assombrit les recoins entre pièces.
+// La scène est dessinée directement à l'écran (stencil des faces de coupe, antialiasing et tone mapping inchangés),
+// puis l'occlusion est multipliée par-dessus. La profondeur vient d'un second rendu dans une cible à part.
+// Ne pas faire passer la couleur par une cible intermédiaire : les transparences et les coupes changent.
 import * as THREE from 'three';
-import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
-import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
-import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 
 const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
@@ -19,8 +15,6 @@ uniform vec2 taille;
 uniform float rayon;
 uniform float force;
 varying vec2 vUv;
-
-float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 
 vec3 vuePos(vec2 uv) {
   float d = texture2D(tProf, uv).x;
@@ -40,18 +34,20 @@ void main() {
     if (N.z < 0.) N = -N;
     // rayon écran : le rayon monde se projette d'autant plus que la surface est proche
     float rEcran = rayon * proj[1][1] * .5 / max(-P.z, 1e-3);
-    float rot = hash(gl_FragCoord.xy) * 6.2831853;
+    // rotation sur un motif régulier 4 × 4, que le lissage 4 × 4 efface exactement
+    vec2 m = mod(floor(gl_FragCoord.xy), 4.);
+    float rot = (m.x * 4. + m.y) / 16. * 6.2831853;
     const int N_ECH = 16;
     for (int i = 0; i < N_ECH; i++) {
       float fi = float(i);
-      float a = fi * 2.3999632 + rot;                 // spirale de Vogel, tournée par pixel
+      float a = fi * 2.3999632 + rot;                 // spirale de Vogel
       float r = sqrt((fi + .5) / float(N_ECH));
       vec2 dec = vec2(cos(a), sin(a)) * r * rEcran * vec2(taille.y / taille.x, 1.);
-      vec3 S = vuePos(vUv + dec);
-      vec3 v = S - P;
-      float dist = length(v);
-      // un point situé au-dessus de la surface (côté normale) et proche bouche la lumière
-      float haut = smoothstep(.15 * rayon, .6 * rayon, dot(N, v));
+      vec3 v = vuePos(vUv + dec) - P;
+      // un voisin proche et haut sur l'horizon (cosinus avec la normale) bouche la lumière ;
+      // le seuil 0,12 évite l'auto-occlusion des surfaces planes ou peu courbes
+      float dist = max(length(v), 1e-4);
+      float haut = max(dot(N, v) / dist - .12, 0.);
       float proche = 1. - smoothstep(.5 * rayon, rayon, dist);
       occ += haut * proche;
     }
@@ -61,103 +57,80 @@ void main() {
 }
 `;
 
-// Lissage 5 × 5 de l'occlusion brute, puis application à la couleur (le bruit par pixel disparaît).
-const FS_COMPOSE = `
-uniform sampler2D tColor;
+// Lissage 4 × 4 puis facteur multiplicatif. L'écran est déjà encodé sRGB : puissance 1/2,2 pour
+// assombrir comme le ferait une multiplication en lumière linéaire.
+const FS_APPLIQUER = `
 uniform sampler2D tAO;
-uniform vec2 taille;
+uniform vec2 pas;
 varying vec2 vUv;
 void main() {
   float a = 0.;
-  for (int y = -3; y <= 3; y++)
-    for (int x = -3; x <= 3; x++)
-      a += texture2D(tAO, vUv + vec2(float(x), float(y)) * 1.5 / taille).r;
-  a /= 49.;
-  vec4 c = texture2D(tColor, vUv);
-  gl_FragColor = vec4(c.rgb * a, c.a);
+  for (int y = -2; y < 2; y++)
+    for (int x = -2; x < 2; x++)
+      a += texture2D(tAO, vUv + (vec2(float(x), float(y)) + .5) * pas).r;
+  gl_FragColor = vec4(vec3(pow(a / 16., 1. / 2.2)), 1.);
 }
 `;
 
-class PasAO extends Pass {
-  constructor(camera, rayon, force) {
-    super();
-    this.needsSwap = false;                               // la couleur reste dans readBuffer pour la composition
-    this.camera = camera;
-    this.materiau = new THREE.ShaderMaterial({
+export class Occlusion {
+  // rayon : portée de l'occlusion, en mm (unités de la géométrie) ; force : gain appliqué à la fraction occultée.
+  constructor(renderer, { rayon = 20, force = 4 } = {}) {
+    this.R = renderer; this.cle = ''; this.prof = null; this.ao = null;
+    this.calcul = new THREE.ShaderMaterial({
       uniforms: {
         tProf: { value: null }, projInv: { value: new THREE.Matrix4() }, proj: { value: new THREE.Matrix4() },
         taille: { value: new THREE.Vector2(1, 1) }, rayon: { value: rayon }, force: { value: force },
       },
-      vertexShader: VS, fragmentShader: FS_AO,
+      vertexShader: VS, fragmentShader: FS_AO, depthTest: false, depthWrite: false,
     });
-    this.quad = new FullScreenQuad(this.materiau);
-    this.cible = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
-  }
-  setSize(w, h) { this.cible.setSize(w, h); }
-  render(renderer, writeBuffer, readBuffer) {
-    const u = this.materiau.uniforms;
-    u.tProf.value = readBuffer.depthTexture;
-    u.projInv.value.copy(this.camera.projectionMatrixInverse);
-    u.proj.value.copy(this.camera.projectionMatrix);
-    u.taille.value.set(readBuffer.width, readBuffer.height);
-    renderer.setRenderTarget(this.cible);
-    this.quad.render(renderer);
-    renderer.setRenderTarget(null);
-  }
-  dispose() { this.materiau.dispose(); this.quad.dispose(); this.cible.dispose(); }
-}
-
-class PasComposition extends Pass {
-  constructor(pasAO) {
-    super();
-    this.pasAO = pasAO;
-    this.materiau = new THREE.ShaderMaterial({
-      uniforms: { tColor: { value: null }, tAO: { value: null }, taille: { value: new THREE.Vector2(1, 1) } },
-      vertexShader: VS, fragmentShader: FS_COMPOSE,
+    // résultat = écran × facteur ; l'alpha du canvas est conservé
+    this.appliquer = new THREE.ShaderMaterial({
+      uniforms: { tAO: { value: null }, pas: { value: new THREE.Vector2() } },
+      vertexShader: VS, fragmentShader: FS_APPLIQUER, depthTest: false, depthWrite: false, transparent: true,
+      blending: THREE.CustomBlending, blendSrc: THREE.ZeroFactor, blendDst: THREE.SrcColorFactor,
+      blendSrcAlpha: THREE.ZeroFactor, blendDstAlpha: THREE.OneFactor,
     });
-    this.quad = new FullScreenQuad(this.materiau);
+    this.quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.calcul);
+    this.quad.frustumCulled = false;
+    this.camQuad = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
   }
-  render(renderer, writeBuffer, readBuffer) {
-    const u = this.materiau.uniforms;
-    u.tColor.value = readBuffer.texture;
-    u.tAO.value = this.pasAO.cible.texture;
-    u.taille.value.set(readBuffer.width, readBuffer.height);
-    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
-    this.quad.render(renderer);
+  // Cibles recréées à chaque changement de taille du canvas.
+  _creer(w, h) {
+    this.prof?.dispose(); this.ao?.dispose();
+    this.prof = new THREE.WebGLRenderTarget(w, h, { stencilBuffer: true });
+    this.prof.depthTexture = new THREE.DepthTexture(w, h, THREE.UnsignedInt248Type);
+    this.prof.depthTexture.format = THREE.DepthStencilFormat;
+    this.ao = new THREE.WebGLRenderTarget(Math.max(1, w >> 1), Math.max(1, h >> 1), { depthBuffer: false });
   }
-  dispose() { this.materiau.dispose(); this.quad.dispose(); }
-}
-
-export class Occlusion {
-  // rayon : portée de l'occlusion, en mm (unités de la géométrie) ; force : intensité entre 0 et 1.
-  constructor(renderer, { rayon = 30, force = 1 } = {}) {
-    this.R = renderer; this.rayon = rayon; this.force = force; this.composeur = null; this.cle = '';
-  }
-  // Le composeur est recréé à chaque changement de taille ou de ratio : les cibles naissent à la bonne taille.
-  _creer(w, h, pr) {
-    // Sans MSAA : la profondeur d'une cible multi-échantillonnée n'est pas lisible (mesuré : occlusion nulle).
-    // Les contours sont lissés après le tone mapping, par SMAA.
-    const cible = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 0 });
-    cible.depthTexture = new THREE.DepthTexture(w * pr, h * pr);
-    this.composeur?.dispose();
-    this.composeur = new EffectComposer(this.R, cible);
-    this.composeur.setPixelRatio(pr);
-    this.composeur.setSize(w, h);
-    this.passeScene = new RenderPass(this.scene, this.camera);
-    this.passeAO = new PasAO(this.camera, this.rayon, this.force);
-    this.passeAO.setSize(Math.round(w * pr / 2), Math.round(h * pr / 2));
-    this.passeComp = new PasComposition(this.passeAO);
-    this.passeSortie = new OutputPass();
-    this.passeSMAA = new SMAAPass();
-    this.composeur.addPass(this.passeScene); this.composeur.addPass(this.passeAO); this.composeur.addPass(this.passeComp);
-    this.composeur.addPass(this.passeSortie); this.composeur.addPass(this.passeSMAA);
+  _passe(materiau, cible) {
+    this.quad.material = materiau;
+    this.R.setRenderTarget(cible);
+    this.R.render(this.quad, this.camQuad);
   }
   // Rend la scène avec occlusion ambiante. À appeler à la place de renderer.render(scene, camera).
   rendre(scene, camera) {
-    this.scene = scene; this.camera = camera;
-    const taille = this.R.getSize(new THREE.Vector2()), w = taille.x, h = taille.y, pr = this.R.getPixelRatio(), cle = `${w}x${h}@${pr}`;
-    if (!this.composeur || this.cle !== cle) { this.cle = cle; this._creer(w, h, pr); }
-    this.passeScene.scene = scene; this.passeScene.camera = camera; this.passeAO.camera = camera;
-    this.composeur.render();
+    const R = this.R, t = R.getDrawingBufferSize(new THREE.Vector2()), cle = `${t.x}x${t.y}`;
+    if (cle !== this.cle) { this.cle = cle; this._creer(t.x, t.y); }
+    // 1. profondeur (mêmes matériaux, donc mêmes coupes)
+    R.setRenderTarget(this.prof);
+    R.render(scene, camera);
+    // 2. occlusion brute, à demi-résolution
+    const u = this.calcul.uniforms;
+    u.tProf.value = this.prof.depthTexture;
+    u.projInv.value.copy(camera.projectionMatrixInverse);
+    u.proj.value.copy(camera.projectionMatrix);
+    u.taille.value.copy(t);
+    this._passe(this.calcul, this.ao);
+    // 3. image normale à l'écran, sans recalculer les ombres
+    const ombres = R.shadowMap.autoUpdate, effacer = R.autoClear;
+    R.shadowMap.autoUpdate = false;
+    R.setRenderTarget(null);
+    R.render(scene, camera);
+    // 4. multiplication par l'occlusion lissée
+    this.appliquer.uniforms.tAO.value = this.ao.texture;
+    this.appliquer.uniforms.pas.value.set(1 / this.ao.width, 1 / this.ao.height);
+    R.autoClear = false;
+    this._passe(this.appliquer, null);
+    R.autoClear = effacer; R.shadowMap.autoUpdate = ombres;
   }
 }

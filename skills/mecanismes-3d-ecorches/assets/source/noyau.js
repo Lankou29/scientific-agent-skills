@@ -503,7 +503,7 @@ function demarrer(def, choix = {}, garde = {}) {
     signature = sg;
     poser(); ecouler(E.joue ? dt * Math.min(3, allure()) : 0); if (E.joue) horloge += dt * Math.min(2, allure()); fx?.poser(E.t, p, R.domElement.height, E.studio && E.eclate < .02 && !E.isole, horloge);
     if (anim) { anim.k = Math.min(1, anim.k + dt / .7); const s = anim.k * anim.k * (3 - 2 * anim.k); cam.position.lerpVectors(anim.p0, anim.p1, s); O.target.lerpVectors(anim.c0, anim.c1, s); if (anim.k === 1) anim = null; }
-    O?.update(); if (R) { if (E.studio) (occl ??= new Occlusion(R)).rendre(S, cam); else R.render(S, cam); } reperes();
+    O?.update(); if (R) { if (E.studio && E.realiste) (occl ??= new Occlusion(R)).rendre(S, cam); else R.render(S, cam); } reperes();
     (M.mesures ?? []).forEach((m, i) => { const v = m.calc(E.t, p); $$('#p3 .mes td:last-child')[i].textContent = typeof v === 'string' ? v : fr(v, m.dec ?? 1) + ' ' + (m.unite ?? ''); });
     (M.phases ?? []).forEach((f, i) => $$('.phase')[i].classList.toggle('active', E.t >= f.de && E.t < f.a));
     const ph = M.phases?.find(f => E.t >= f.de && E.t < f.a); $('#lect-t').textContent = fr(E.t, 0) + ' ' + cyc.unite; T.setAttribute('aria-valuetext', fr(E.t, 0) + cyc.unite + (ph ? ', ' + ph.nom : '')); dessinerCourbes();
