@@ -6,6 +6,7 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { Pass, FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js';
+import { SMAAPass } from 'three/examples/jsm/postprocessing/SMAAPass.js';
 
 const VS = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }';
 
@@ -68,10 +69,10 @@ uniform vec2 taille;
 varying vec2 vUv;
 void main() {
   float a = 0.;
-  for (int y = -2; y <= 2; y++)
-    for (int x = -2; x <= 2; x++)
+  for (int y = -3; y <= 3; y++)
+    for (int x = -3; x <= 3; x++)
       a += texture2D(tAO, vUv + vec2(float(x), float(y)) * 1.5 / taille).r;
-  a /= 25.;
+  a /= 49.;
   vec4 c = texture2D(tColor, vUv);
   gl_FragColor = vec4(c.rgb * a, c.a);
 }
@@ -129,12 +130,14 @@ class PasComposition extends Pass {
 
 export class Occlusion {
   // rayon : portée de l'occlusion, en mm (unités de la géométrie) ; force : intensité entre 0 et 1.
-  constructor(renderer, { rayon = 14, force = .9 } = {}) {
+  constructor(renderer, { rayon = 30, force = 1 } = {}) {
     this.R = renderer; this.rayon = rayon; this.force = force; this.composeur = null; this.cle = '';
   }
   // Le composeur est recréé à chaque changement de taille ou de ratio : les cibles naissent à la bonne taille.
   _creer(w, h, pr) {
-    const cible = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 4 });
+    // Sans MSAA : la profondeur d'une cible multi-échantillonnée n'est pas lisible (mesuré : occlusion nulle).
+    // Les contours sont lissés après le tone mapping, par SMAA.
+    const cible = new THREE.WebGLRenderTarget(w * pr, h * pr, { type: THREE.HalfFloatType, samples: 0 });
     cible.depthTexture = new THREE.DepthTexture(w * pr, h * pr);
     this.composeur?.dispose();
     this.composeur = new EffectComposer(this.R, cible);
@@ -145,7 +148,9 @@ export class Occlusion {
     this.passeAO.setSize(Math.round(w * pr / 2), Math.round(h * pr / 2));
     this.passeComp = new PasComposition(this.passeAO);
     this.passeSortie = new OutputPass();
-    this.composeur.addPass(this.passeScene); this.composeur.addPass(this.passeAO); this.composeur.addPass(this.passeComp); this.composeur.addPass(this.passeSortie);
+    this.passeSMAA = new SMAAPass();
+    this.composeur.addPass(this.passeScene); this.composeur.addPass(this.passeAO); this.composeur.addPass(this.passeComp);
+    this.composeur.addPass(this.passeSortie); this.composeur.addPass(this.passeSMAA);
   }
   // Rend la scène avec occlusion ambiante. À appeler à la place de renderer.render(scene, camera).
   rendre(scene, camera) {
