@@ -571,7 +571,8 @@ Package versions below identify the baselines documented by the skills. Follow e
 - Astronomy: Astropy
 - Quantum computing: Cirq, PennyLane, Qiskit, [QuTiP 5.3.1](skills/qutip/SKILL.md)
 
-#### ⚙️ **Engineering & Simulation** (9 skills)
+#### ⚙️ **Engineering & Simulation** (10 skills)
+- Mechanism teaching visuals: [Mécanismes 3D en écorché](skills/mecanismes-3d-ecorches/SKILL.md) builds offline interactive 3D cutaway, exploded-view, and animated HTML pages for mechanical and thermal machines, with kinematic checks, collision checks, and browser-based verification
 - Lab hardware CAD: parametric [build123d 0.13.0 workflows](skills/lab-hardware-cad/SKILL.md) for microfluidic chips and molds, optomechanical mounts, microplate and cuvette adapters, and behavior rigs, with interface checks and multi-view renders
 - Custom-part fabrication: Fictiv (browser-driven CNC, 3D printing, sheet metal, urethane casting and molding quotes, DFM review, lead-time and region tiers, and checkout, with CAD pre-flight checks and an explicit approval gate before any order, quote request or share)
 - Numerical computing: [MATLAB and GNU Octave](skills/matlab/SKILL.md) planning/review workflows, with R2026b documentation, an explicit R2026a Python-integration baseline, and GNU Octave 11.3.0
