@@ -18,7 +18,7 @@ pip install playwright              # seulement pour verifier.py et balayer.py
 playwright install chromium         # ou définir CHROMIUM_EXECUTABLE=/chemin/vers/chrome
 ```
 
-`assembler.py` n'utilise que la bibliothèque standard. Les fichiers `assets/noyau.min.js` (bundle Three.js) et `assets/source/` sont fournis ; le bundle n'est pas régénéré par ce skill.
+`assembler.py` n'utilise que la bibliothèque standard. `assets/noyau.min.js` est le bundle du noyau, reconstructible à l'identique depuis `assets/source/` : voir `references/construction-noyau.md`.
 
 ## Démarche
 
