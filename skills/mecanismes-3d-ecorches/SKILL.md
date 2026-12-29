@@ -1,6 +1,7 @@
 ---
 name: mecanismes-3d-ecorches
 description: Dessine un mécanisme ou une machine en 3D interactive (HTML autonome) avec écorché à faces hachurées, vue éclatée, animation, visite guidée et explication du fonctionnement. Ce skill sert aux demandes « dessine en 3D », « écorché », « vue en coupe », « éclaté », « comment fonctionne cette machine », ou à voir l'intérieur d'un moteur, d'une pompe, d'un compresseur, d'une turbine, d'une vanne, d'un réducteur ou d'un autre organe mécanique, même sans le mot 3D.
+license: MIT
 compatibility: Python 3.10+ pour scripts/assembler.py. scripts/verifier.py et scripts/balayer.py exigent le paquet playwright (Python) et un navigateur Chromium ; CHROMIUM_EXECUTABLE peut pointer vers un binaire existant. Le HTML produit est autonome et fonctionne hors ligne.
 metadata:
   version: "1.0"
