@@ -1,6 +1,6 @@
 # Reconstruire `assets/noyau.min.js`
 
-`assets/noyau.min.js` est le bundle du noyau (`assets/source/*.js`, avec Three.js et deux bibliothèques associées). Il est reconstruit avec esbuild. Cette reconstruction a été vérifiée : le fichier obtenu est **identique octet par octet** au bundle livré (945 253 octets).
+`assets/noyau.min.js` est le bundle du noyau (`assets/source/*.js`, avec Three.js et deux bibliothèques associées). Il est reconstruit avec esbuild. Cette reconstruction a été vérifiée : le fichier obtenu est **identique octet par octet** au bundle livré (941 372 octets).
 
 ## Versions
 
