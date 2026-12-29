@@ -34,6 +34,9 @@ input[type=checkbox]{accent-color:var(--coupe);width:17px;height:17px;margin:0}
 #outils .seg button:first-child{border-radius:4px 0 0 4px;margin:0}#outils .seg button:last-child{border-radius:0 4px 4px 0}
 #outils label{font-size:13px;display:block}#outils label.case{display:flex;gap:8px;align-items:center}
 #outils summary{cursor:pointer;font-weight:600;font-size:14px}#outils details>*+*{margin-top:9px}
+#loupe{position:absolute;right:12px;top:12px;width:232px;background:var(--panneau);border:1px solid var(--trait);border-radius:6px;padding:9px 11px;z-index:2}
+#loupe summary{cursor:pointer;font-weight:600;font-size:14px}#loupe svg{display:block;width:100%;margin-top:6px;fill:var(--encre);font-size:11px}
+@media(max-width:900px){#loupe{right:auto;left:12px;top:64px;width:210px;z-index:1}}
 #vues{position:absolute;right:12px;bottom:12px;display:flex;gap:6px;z-index:2}#vues button{font-size:13px;padding:4px 9px}
 #sep{position:absolute;left:-5px;top:0;bottom:0;width:10px;cursor:col-resize;touch-action:none;z-index:6}#sep::after{content:'';position:absolute;left:3px;top:calc(50% - 28px);width:5px;height:56px;border-radius:3px;background:var(--doux);opacity:.65}#sep:hover::after,#sep:focus-visible::after{opacity:1;background:var(--coupe)}body.glisse{user-select:none;cursor:col-resize}.gr{display:block;font-size:13px;color:var(--doux);margin-bottom:8px}.gr select{display:block;width:100%;min-height:34px;font-size:14px;color:var(--encre)}.idem{display:block;color:var(--coupe);font-size:12px}table.tab{width:100%;border-collapse:collapse;margin-bottom:8px;font-variant-numeric:tabular-nums}.tab th{font-size:12px;color:var(--doux);font-weight:400}.tab th,.tab td{text-align:right;padding:6px 3px;border-bottom:1px solid var(--trait)}.tab td{font-size:14px}.tab th:first-child,.tab td:first-child{text-align:left}.curs{gap:4px 14px;margin:6px 0 10px}.curs b{float:right}.curs input{width:100%}#p6 h3{font-size:15px;margin:14px 0 6px}.echelle{display:flex;gap:8px;align-items:center;font-size:12px;color:var(--doux);margin-bottom:4px}.echelle i{flex:1;height:9px;border-radius:2px;border:1px solid var(--trait)}#p6 [hidden]{display:none}#p6 canvas{height:auto}[role=tablist]{overflow-x:auto}.rpm{position:sticky;top:-12px;z-index:3;background:var(--panneau);padding:6px 0;border-bottom:1px solid var(--trait)}.large .courbe canvas{height:230px}.large .diag canvas{height:min(48dvh,470px)}
 aside{position:relative;background:var(--panneau);border-left:1px solid var(--trait);display:flex;flex-direction:column;min-height:0}
@@ -71,7 +74,7 @@ footer{grid-column:1/-1;border-top:1px solid var(--trait);background:var(--panne
 [hidden]{display:none!important}
 body.large{grid-template-columns:minmax(0,1fr) min(64vw,1150px)}
 @media(max-width:900px){body{display:block;height:auto}header{flex-wrap:wrap}header .fin{margin-left:0}#scene{height:66dvh}#outils{width:210px}#sep,#agr{display:none}aside{border-left:0}[role=tabpanel]{overflow:visible}footer{position:sticky;bottom:0;grid-template-columns:auto auto 1fr;z-index:5}footer .t{grid-column:1/-1;grid-row:3}#regime{grid-column:1/-1;grid-row:2}#regime input{width:38vw}}
-@media print{#outils,#vues,footer,header .fin{display:none}}
+@media print{#loupe,#outils,#vues,footer,header .fin{display:none}}
 </style>
 </head>
 <body>

@@ -125,3 +125,8 @@ Bibliothèques embarquées sous licence MIT : conserver leurs mentions.
 ## Curseur dans la barre du bas
 
 Un paramètre muni de `barre: 'libellé court'` est repris à côté du curseur de régime, synchronisé avec celui de l'onglet « Calculs ». À réserver au réglage principal (par exemple le taux de compression variable).
+
+## Loupe et curseur de choix désactivé
+
+- `loupe: { nom, svg: p => chaîne SVG }` : petit schéma repliable superposé à la vue 3D, redessiné à chaque changement de paramètre.
+- Un curseur de `choix` muni de `raison` est grisé, et la raison s’affiche sous les menus.

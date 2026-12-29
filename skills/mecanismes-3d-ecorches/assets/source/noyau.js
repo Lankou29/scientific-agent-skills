@@ -273,10 +273,10 @@ function demarrer(def, choix = {}, garde = {}) {
     for (const c of M.choix) {
       if (c.min != null) {
         const d = el('label', { class: 'large' }, `${c.nom} <b>${fr(c.valeur, 0)}${c.unite ?? ''}</b>`), i = el('input', { type: 'range', 'data-choix': c.id, min: c.min, max: c.max, step: c.pas ?? 1, value: c.valeur, 'aria-label': c.nom });
-        i.oninput = () => d.querySelector('b').textContent = fr(+i.value, 0) + (c.unite ?? ''); i.onchange = () => lance({ [c.id]: +i.value }); d.append(i); g.append(d); continue;
+        i.oninput = () => d.querySelector('b').textContent = fr(+i.value, 0) + (c.unite ?? ''); i.onchange = () => lance({ [c.id]: +i.value }); i.disabled = !!c.raison; if (c.raison) i.title = c.raison; d.append(i); g.append(d); continue;
       }
       const d = el('label', {}, c.nom), s = el('select', { 'data-choix': c.id }, c.options.map(([v, n, non]) => `<option value="${v}" ${String(v) === String(c.valeur) ? 'selected' : ''} ${non ? `disabled title="${non}"` : ''}>${n}</option>`).join('')); s.onchange = () => { const o = c.options.find(o => String(o[0]) === s.value); lance({ ...Object.fromEntries((c.reinit ?? []).map(k => [k, undefined])), [c.id]: o[0] }); }; d.append(s); g.append(d); }
-    z.querySelector('.note').innerHTML = [...new Set(M.choix.flatMap(c => (c.options ?? []).filter(o => o[2]).map(o => o[2])))].join(' ');
+    z.querySelector('.note').innerHTML = [...new Set(M.choix.flatMap(c => [c.raison, ...(c.options ?? []).map(o => o[2])].filter(Boolean)))].join(' ');
   }
 
   /* --- panneaux --- */
@@ -352,7 +352,9 @@ function demarrer(def, choix = {}, garde = {}) {
     }
   }
   const tableaux = () => { $('#tabs').innerHTML = (M.tableaux ?? []).map(t => `<h2>${t.nom}</h2><table class="tab"><thead><tr>${t.entetes.map(e => `<th>${e}</th>`).join('')}</tr></thead><tbody>${t.lignes(p).map(l => `<tr>${l.map(c => `<td>${c}</td>`).join('')}</tr>`).join('')}</tbody></table><p class="cmp-note">${t.note ?? ''}</p>`).join(''); };
-  function tracer() { tableaux(); calculerComp(); onde?.calculer(); for (const d of diags) d.cv.setAttribute('aria-label', d.resume ? d.resume(p) : d.nom); for (const c of courbes) { const N = 360; c.v = Array.from({ length: N + 1 }, (_, i) => c.f(cyc.max * i / N, p)); c.min = Math.min(0, ...c.v); c.max = Math.max(...c.v); if (c.max - c.min < 1e-9) c.max = c.min + 1; } }
+  $('#loupe')?.remove();
+  if (M.loupe) $('#scene').append(el('details', { id: 'loupe', ...(innerWidth > 900 ? { open: '' } : {}) }, `<summary>${M.loupe.nom}</summary><div></div>`));
+  function tracer() { if (M.loupe) $('#loupe div').innerHTML = M.loupe.svg(p); tableaux(); calculerComp(); onde?.calculer(); for (const d of diags) d.cv.setAttribute('aria-label', d.resume ? d.resume(p) : d.nom); for (const c of courbes) { const N = 360; c.v = Array.from({ length: N + 1 }, (_, i) => c.f(cyc.max * i / N, p)); c.min = Math.min(0, ...c.v); c.max = Math.max(...c.v); if (c.max - c.min < 1e-9) c.max = c.min + 1; } }
   if (M.chronogramme) $('#chrono').setAttribute('aria-label', M.chronogramme.resume ?? M.chronogramme.nom);
   function dessinerChrono() {
     const cv = $('#chrono'); if (!cv || p1.hidden) return; const k = devicePixelRatio, w = cv.clientWidth, h = cv.clientHeight; if (!w) return; if (cv.width !== Math.round(w * k)) { cv.width = Math.round(w * k); cv.height = Math.round(h * k); }
