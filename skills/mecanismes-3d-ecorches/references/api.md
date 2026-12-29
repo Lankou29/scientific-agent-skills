@@ -121,3 +121,7 @@ Bibliothèques embarquées sous licence MIT : conserver leurs mentions.
   Les effets sont illustratifs : le dire dans `validite`. Exemples : les trois configurateurs et `moteur-4-temps.js`.
 - Panneau d'explications : bouton « Agrandir le panneau » et séparation à glisser, présents dans tous les modèles.
 - `echappement: { TC, param, plage, d1, app, defaut, nomVoisins, nomCyl, orifice, fenTxt, accordTxt, signe, juger, cyl: [{ nom, phi, rangee, slot, lev: θ => 0..1, src: θ => 0..1, pic, fen: [a, b], retour }] }` ajoute l'onglet « Échappement » : collecteur au choix (4 en 1, 4 en 2 en 1, 8 en 2…), schéma animé, diagramme distance-angle, pression à la soupape, accord selon le régime. Calcul dans `assets/source/ondes.js` : acoustique linéaire 1D par les caractéristiques, validée contre une résolution fréquentielle. Ajouter une configuration : table `CONFIGS`.
+
+## Curseur dans la barre du bas
+
+Un paramètre muni de `barre: 'libellé court'` est repris à côté du curseur de régime, synchronisé avec celui de l'onglet « Calculs ». À réserver au réglage principal (par exemple le taux de compression variable).

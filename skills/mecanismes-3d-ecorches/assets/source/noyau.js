@@ -443,6 +443,13 @@ function demarrer(def, choix = {}, garde = {}) {
     const maj = v => { for (const [i, o] of RL) { if (+i.value !== v) i.value = v; o.textContent = fr(v, 0); } p[REG.param] = v; z.querySelector('output').textContent = fr(v, 0) + ' tr/min'; for (const i of [$('#rpm'), $('#q-' + q.id)]) if (i && +i.value !== v) i.value = v; const o = $('#q-' + q.id)?.closest('.par').querySelector('output'); if (o) o.textContent = fr(v, 0) + ' ' + q.unite; tracer(); };
     $('#rpm').oninput = e => maj(+e.target.value); $('#q-' + q.id).addEventListener('input', e => maj(+e.target.value)); $('#ral').onchange = e => E.ralenti = +e.target.value; setTimeout(() => vivant && maj(garde.regime ? Math.max(q.min, Math.min(q.max, garde.regime)) : q.valeur));
   }
+  // paramètres repris dans la barre du bas (`barre: 'libellé'`) : ils pilotent le curseur de l'onglet « Calculs »
+  for (const q of (M.parametres ?? []).filter(x => x.barre)) {
+    const src = $('#q-' + q.id), z = $('#regime'); if (!src) continue;
+    const l = el('label', {}, `${q.barre} <output></output>`), i = el('input', { type: 'range', min: q.min, max: q.max, step: q.pas, value: src.value, 'aria-label': q.nom }), maj = () => { i.value = src.value; l.querySelector('output').textContent = fr(+src.value, q.dec ?? 0) + (q.unite ? ' ' + q.unite : ''); };
+    i.oninput = () => { src.value = i.value; src.dispatchEvent(new Event('input', { bubbles: true })); };
+    src.addEventListener('input', maj); l.append(i); z.append(l); z.hidden = false; maj();
+  }
   if (M.studio) { $('#rendu').hidden = $('#l-verre').hidden = false; $('#verre').oninput = e => E.verre = +e.target.value; $$('[data-rendu]').forEach(b => b.onclick = () => { const s = b.dataset.rendu === '1'; if (s === E.studio) return; E.studio = s; E.coupe = s ? M.studio.coupe ?? 'aucune' : coupeT; E.flux = !s; construire(); synchro(); }); }
 
   /* --- commandes --- */

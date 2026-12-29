@@ -17,7 +17,7 @@ definirMecanisme((K, choix) => {
     return { sat, ps, pT, ph };
   })();
   /* ---------- 1. Choix ---------- */
-  const X = { usage: 'cond', type: 'action', curtis: 'non', corps: '1', cycle: 'simple', n: 8, ...choix }; X.n = +X.n;
+  const X = { usage: 'cond', type: 'action', curtis: 'non', corps: '1', cycle: 'simple', n: 16, ...choix }; X.n = +X.n;
   const CP = X.usage === 'contre', SO = X.usage === 'sout'; if (CP) { X.corps = '1'; } if (X.corps === '1') X.cycle = 'simple';
   const AC = X.type === 'action', CU = X.curtis === 'oui', D2 = X.corps === '2', RS = X.cycle === 'rechauffe', DS = D2 || SO, n1 = DS ? Math.ceil(X.n / 2) : X.n, n2 = DS ? X.n - n1 : 0;
   const nonCP = 'La contre-pression est proposée ici avec un seul corps.', non2 = 'Resurchauffe : elle demande deux corps, car la vapeur quitte la machine entre les deux.';
@@ -189,7 +189,7 @@ definirMecanisme((K, choix) => {
       { id: 'curtis', nom: 'Étage de réglage', valeur: X.curtis, options: [['non', 'Aucun'], ['oui', 'Roue Curtis']] },
       { id: 'corps', nom: 'Corps', valeur: X.corps, options: [['1', 'Un seul corps'], ['2', 'HP + BP double flux', CP ? nonCP : '']] },
       { id: 'cycle', nom: 'Cycle', valeur: X.cycle, options: [['simple', 'Simple (Rankine-Hirn)'], ['rechauffe', 'Resurchauffe', D2 ? '' : non2]] },
-      { id: 'n', nom: 'Nombre d’étages', valeur: X.n, options: [4, 6, 8, 10, 12].map(v => [v, D2 ? `${Math.ceil(v / 2)} HP + 2 × ${Math.floor(v / 2)} BP` : v]) },
+      { id: 'n', nom: 'Nombre d’étages', valeur: X.n, options: [4, 6, 8, 10, 12, 14, 16, 20].map(v => [v, D2 ? `${Math.ceil(v / 2)} HP + 2 × ${Math.floor(v / 2)} BP` : v]) },
     ],
     prereglages: [['Condensation, étages à action', {}], ['Condensation, étages à réaction', { type: 'reaction', n: 12 }], ['Contre-pression, cogénération', { usage: 'contre', n: 6, curtis: 'oui' }], ['Soutirage et condensation', { usage: 'sout', n: 8 }], ['Centrale : HP et BP double flux', { corps: '2', n: 10 }], ['Centrale à resurchauffe', { corps: '2', n: 10, cycle: 'rechauffe', type: 'reaction' }], ['Soutirage, deux corps', { usage: 'sout', corps: '2', n: 10 }]],
     nature: 'Architecture, angles et longueurs relatives des aubes calculés à partir de vos choix. Dimensions génériques, hauteurs d’aubes comprimées : aucune machine du commerce n’est reproduite.',
@@ -228,7 +228,7 @@ definirMecanisme((K, choix) => {
       { titre: CP ? 'La chaleur utile' : 'Le condenseur', texte: CP ? 'La vapeur se condense dans l’échangeur du réseau. La chaleur rejetée par le cycle devient le produit principal.' : 'Le vide ne vient pas d’une pompe puissante : il résulte de la condensation à basse température. L’eau occupe un volume des dizaines de milliers de fois plus petit que la vapeur.', t: L0.find(q => q.cl === 'con').t0 + 8, anime: true, vue: [-20, 10], zoom: D2 ? 1.6 : 1.7, cible: [(v0.xm[0] + v0.xm.at(-1)) / 2, v0.yC + 40, 0] },
     ],
     mesures: [
-      { nom: 'Situation', calc: (t, p) => { const c = cyc(p); return c.ech.x < .88 ? 'vapeur trop humide en sortie : risque d’érosion des aubes' : CP && c.ech.x < 1 ? 'vapeur humide envoyée au réseau' : 'cohérente'; } },
+      { nom: 'Situation', calc: (t, p) => { const c = cyc(p); if (Math.ceil(reels(p)) > X.n) return `machine simplifiée : ${X.n} étages dessinés, ${Math.ceil(reels(p))} nécessaires`; return c.ech.x < .88 ? 'vapeur trop humide en sortie : risque d’érosion des aubes' : CP && c.ech.x < 1 ? 'vapeur humide envoyée au réseau' : 'cohérente'; } },
       { nom: 'Pression au repère', unite: 'bar', dec: 2, calc: (t, p) => et(t, p).p }, { nom: 'Température au repère', unite: '°C', dec: 0, calc: (t, p) => et(t, p).T }, { nom: 'Enthalpie au repère', unite: 'kJ/kg', dec: 0, calc: (t, p) => et(t, p).h }, { nom: 'Titre en vapeur au repère', unite: '%', dec: 0, calc: (t, p) => 100 * et(t, p).x },
       { nom: 'Titre en sortie de turbine', unite: '%', calc: (t, p) => 100 * cyc(p).ech.x }, { nom: 'Volume massique : sortie / entrée', unite: '', dec: 0, calc: (t, p) => cyc(p).ech.v / cyc(p).adm.v },
       { nom: 'Travail de la turbine', unite: 'kJ/kg', dec: 0, calc: (t, p) => cyc(p).wt }, { nom: 'Travail des pompes', unite: 'kJ/kg', calc: (t, p) => cyc(p).wp }, { nom: 'Chaleur fournie par la chaudière', unite: 'kJ/kg', dec: 0, calc: (t, p) => cyc(p).q },
