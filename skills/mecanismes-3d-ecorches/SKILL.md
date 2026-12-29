@@ -4,7 +4,7 @@ description: Dessine un mécanisme ou une machine en 3D interactive (HTML autono
 license: MIT
 compatibility: Python 3.10+ pour scripts/assembler.py. scripts/verifier.py et scripts/balayer.py exigent le paquet playwright (Python) et un navigateur Chromium ; CHROMIUM_EXECUTABLE peut pointer vers un binaire existant. Le HTML produit est autonome et fonctionne hors ligne.
 metadata:
-  version: "1.5"
+  version: "1.6"
 ---
 
 # Mécanismes 3D en écorché

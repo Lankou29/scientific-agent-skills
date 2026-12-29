@@ -431,6 +431,12 @@ function demarrer(def, choix = {}, garde = {}) {
     sep.onpointerdown = e => { sep.setPointerCapture(e.pointerId); document.body.classList.add('glisse'); sep.onpointermove = m => regler(innerWidth - m.clientX); }; sep.onpointerup = sep.onpointercancel = () => sep.onpointermove && fini();
     sep.ondblclick = () => { document.body.style.removeProperty('--pan'); elargir(false); };
     sep.onkeydown = e => { const s = { ArrowLeft: 40, ArrowRight: -40 }[e.key]; if (s) { e.preventDefault(); regler($('aside').offsetWidth + s); largeur(); } }; }
+  // séparateur horizontal : hauteur du panneau de configuration (au-dessus des onglets)
+  { const s = $('#sep-h'), cfg = $('#config'), regler = h => { h = Math.round(Math.max(40, Math.min($('aside').clientHeight - 140, h))); document.body.style.setProperty('--cfg', h + 'px'); };
+    const fini = () => { document.body.classList.remove('glisse-h'); s.onpointermove = null; };
+    s.onpointerdown = e => { s.setPointerCapture(e.pointerId); document.body.classList.add('glisse-h'); const d = e.clientY - cfg.offsetHeight; s.onpointermove = m => regler(m.clientY - d); }; s.onpointerup = s.onpointercancel = fini;
+    s.ondblclick = () => document.body.style.removeProperty('--cfg');
+    s.onkeydown = e => { const k = { ArrowUp: -40, ArrowDown: 40 }[e.key]; if (k) { e.preventDefault(); regler(cfg.offsetHeight + k); } }; }
   if (document.body.classList.contains('large')) setTimeout(() => vivant && elargir(true));
 
   /* --- régime et ralenti --- */
